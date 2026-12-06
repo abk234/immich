@@ -1,0 +1,10 @@
+# Local-only overrides (gitignored).
+# - Postgres on 5433 (avoids Squados on 5432)
+# - Immich API bound to localhost only — ImmichLanProxy bridges LAN → localhost.
+services:
+  database:
+    ports: !override
+      - "${HOST_BIND:-127.0.0.1}:5433:5432"
+  immich-server:
+    ports: !override
+      - "127.0.0.1:2283:2283"
