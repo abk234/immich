@@ -3,6 +3,13 @@
 # Design: docs/superpowers/specs/2026-08-16-immich-app-lifecycle-design.md
 set -euo pipefail
 
+# 2026-12-10: Docker Desktop is gone; run on podman. `docker ...` / `docker compose ...` map to podman when no docker CLI.
+if ! command -v docker >/dev/null 2>&1 && command -v podman >/dev/null 2>&1; then
+  docker() {
+    if [[ "${1:-}" == compose ]]; then shift; PODMAN_COMPOSE_WARNING_LOGS=false podman compose "$@"; else podman "$@"; fi
+  }
+fi
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
@@ -64,7 +71,7 @@ load_config() {
 
 require_docker() {
   command -v docker >/dev/null 2>&1 || die "docker is not installed or not on PATH"
-  docker info >/dev/null 2>&1 || die "docker is not running (start Docker Desktop)"
+  docker info >/dev/null 2>&1 || die "container engine not running (podman machine start)"
 }
 
 ensure_env_file() {
@@ -321,6 +328,13 @@ check_phone_access() {
 
 phone_access_status_line() {
   local state url
+  # LAN proxy retired (home-gateway T6): phones reach Immich through the home-gateway Traefik.
+  if [[ "${LAN_PROXY_ENABLED:-true}" != "true" ]]; then
+    local gw
+    gw="$(curl -s -m 5 -o /dev/null -w '%{http_code}' https://photos.home.internal/api/server/ping 2>/dev/null || true)"
+    echo "phone access: via home-gateway https://photos.home.internal (or https://<Mac LAN IP>:2284) - gateway ping HTTP ${gw:-none}"
+    return
+  fi
   state="$(check_phone_access)"
   url="$(phone_server_url)"
   case "$state" in
